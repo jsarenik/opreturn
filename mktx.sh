@@ -33,9 +33,9 @@ done | paste -d, -s
 echo ']'
 } | tr -d '\n '
 echo
-echo $((0x7015))
+#echo $((0x7015))
 #echo $((0x0a51))
-#echo 0
+echo 0
 #$(($RANDOM%12345))
 echo true
 rm $tmp
