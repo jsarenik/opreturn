@@ -5,10 +5,24 @@ from decimal import Decimal
 from embit import script
 from embit.transaction import Transaction, TransactionInput, TransactionOutput
 
+
+def build_op_return_script(hex_data):
+    data = bytes.fromhex(hex_data)
+    if len(data) == 0:
+        push = b""
+    elif len(data) <= 75:
+        push = bytes([len(data)]) + data
+    elif len(data) <= 255:
+        push = b"\x4c" + bytes([len(data)]) + data
+    else:
+        push = b"\x4d" + len(data).to_bytes(2, "little") + data
+    return script.Script(b"\x6a" + push)
+
+
 def main():
     # Read all lines from stdin just like bitcoin-cli -stdin
     lines = [line.strip() for line in sys.stdin if line.strip()]
-    
+
     if len(lines) < 2:
         sys.stderr.write("Error: Expected at least 2 JSON lines (inputs and outputs)\n")
         sys.exit(1)
@@ -23,7 +37,7 @@ def main():
     for inp in inputs_json:
         txid_bytes = bytes.fromhex(inp["txid"])
         vout = int(inp["vout"])
-        
+
         # Determine sequence number (RBF vs Locktime vs Final)
         if "sequence" in inp:
             seq = int(inp["sequence"])
@@ -33,8 +47,9 @@ def main():
             seq = 0xfffffffe  # Enable locktime
         else:
             seq = 0xffffffff  # Final
-            
-        txins.append(TransactionInput(txid_bytes, vout, sequence=seq))
+
+        ssig = script.Script(bytes.fromhex(inp["scriptSig"])) if "scriptSig" in inp else script.Script(b"")
+        txins.append(TransactionInput(txid_bytes, vout, script_sig=ssig, sequence=seq))
 
     # 2. Build Outputs
     # bitcoin-cli accepts either a single dict {"addr": amount} or a list of dicts [{"addr": amount}, {"data": "hex"}]
@@ -47,8 +62,8 @@ def main():
     for out_obj in outputs_list:
         for key, val in out_obj.items():
             if key == "data":
-                # OP_RETURN data output
-                spk = script.Script(b"\x6a" + bytes.fromhex(val))
+                # OP_RETURN data output with proper pushdata opcode
+                spk = build_op_return_script(val)
                 txouts.append(TransactionOutput(0, spk))
             else:
                 # Standard address output (convert BTC float/string to satoshis safely)
@@ -59,6 +74,7 @@ def main():
     # 3. Serialize and print raw hex
     tx = Transaction(version=2, vin=txins, vout=txouts, locktime=locktime)
     print(tx.serialize().hex())
+
 
 if __name__ == "__main__":
     main()

@@ -7,7 +7,7 @@ test "$1" = "s" && net=signet
 test "$1" = "4" && net=testnet4
 test "$1" = "5" && net=testnet5
 url=https://rbitcoin.space/$net/api
-test "$1" = "3" && url=https://mempool.space/testnet//api
+test "$1" = "3" && url=https://mempool.space/testnet/api
 test "$1" = "m" && url=https://mutinynet.com/api
 res=$(wget -qO - $url/address/$a | jq -c .)
 #echo $res
